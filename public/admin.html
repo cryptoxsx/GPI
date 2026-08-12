@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Панель администратора — Инициативы</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Roboto', 'Helvetica Neue', Geneva, sans-serif; background: #edeef0; color: #222; }
+
+  /* Header */
+  .header { background: #5181b8; height: 48px; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+  .header-inner { max-width: 960px; margin: 0 auto; height: 100%; display: flex; align-items: center; padding: 0 16px; }
+  .header-title { font-size: 20px; font-weight: 600; color: #fff; letter-spacing: -0.3px; margin-right: auto; }
+  .link-home { color: #c7d5e4; text-decoration: none; font-size: 13px; transition: color .2s; }
+  .link-home:hover { color: #fff; }
+
+  /* Container */
+  .container { max-width: 960px; margin: 64px auto 32px; padding: 0 16px; }
+
+  /* Stats bar */
+  .stats { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .stat-chip { background: #fff; border-radius: 8px; padding: 10px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.07); font-size: 13px; color: #656565; }
+  .stat-chip strong { color: #222; font-size: 18px; margin-left: 4px; }
+
+  /* Cards list */
+  .cards { display: flex; flex-direction: column; gap: 8px; }
+  .app-card { background: #fff; border-radius: 8px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.07); transition: box-shadow .15s; cursor: pointer; }
+  .app-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.11); }
+
+  .app-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
+  .app-name { font-size: 15px; font-weight: 600; color: #2a5885; }
+  .badge { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 12px; white-space: nowrap; flex-shrink: 0; }
+
+  .badge-new { background: #e3edf7; color: #5181b8; }
+  .in-work { background: #fff4e5; color: #c97a1d; }
+  .approved { background: #e3f5d6; color: #428a3b; }
+  .rejected { background: #fde3e3; color: #c62828; }
+
+  /* Priority badges */
+  .priority { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 12px; margin-left: auto; flex-shrink: 0; letter-spacing: 0.3px; }
+  .p1 { background: #fde3e3; color: #c62828; }
+  .p2 { background: #fff4e5; color: #c97a1d; }
+  .p3 { background: #e3edf7; color: #5181b8; }
+  .p4 { background: #e8f5e9; color: #428a3b; }
+  .p5 { background: #f5f5f5; color: #818c99; }
+
+  .app-meta { font-size: 12px; color: #818c99; margin-bottom: 4px; display: flex; gap: 8px; align-items: center; }
+  .app-desc { font-size: 13px; color: #5b6068; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 300; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: #fff; border-radius: 12px; padding: 24px; width: 520px; max-width: 92vw; max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.2); position: relative; }
+  .modal-close-x { position: absolute; top: 16px; right: 18px; border: none; background: none; font-size: 20px; color: #818c99; cursor: pointer; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; transition: all .15s; }
+  .modal-close-x:hover { background: #edeef0; color: #222; }
+  .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: #222; padding-right: 32px; }
+  .modal-row { margin-bottom: 14px; }
+  .modal-label { font-size: 12px; color: #818c99; margin-bottom: 2px; }
+  .modal-value { font-size: 14px; color: #222; line-height: 1.5; word-break: break-word; }
+
+  .modal-actions { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+  .btn { padding: 9px 18px; border: none; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s; font-family: inherit; }
+  .btn-close { background: #e7e8ec; color: #656565; }
+  .btn-close:hover { background: #dce0e6; }
+  .btn-take { background: #5181b8; color: #fff; }
+  .btn-take:hover { background: #4a76a8; }
+  .btn-approve { background: #49b63a; color: #fff; }
+  .btn-approve:hover { background: #3ea032; }
+  .btn-reject { background: #e64646; color: #fff; }
+  .btn-reject:hover { background: #cf3a3a; }
+
+  .modal-comment textarea { width: 100%; padding: 10px 12px; border: 1px solid #d3d9de; border-radius: 6px; font-size: 13px; resize: vertical; min-height: 60px; outline: none; font-family: inherit; margin-top: 4px; }
+  .modal-comment textarea:focus { border-color: #5181b8; }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 64px 16px; color: #818c99; font-size: 14px; background: #fff; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.07); }
+
+  /* Filter tabs */
+  .filters { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .filter-btn { padding: 6px 14px; border-radius: 16px; font-size: 13px; border: none; cursor: pointer; background: #e7e8ec; color: #5b6068; transition: all .15s; font-family: inherit; }
+  .filter-btn:hover { background: #dde1e7; }
+  .filter-btn.active { background: #5181b8; color: #fff; }
+
+  /* Search */
+  .search-bar { margin-bottom: 14px; }
+  .search-bar input { max-width: 320px; padding: 9px 14px; border: 1px solid #d3d9de; border-radius: 8px; font-size: 14px; outline: none; background: #fff; font-family: inherit; }
+  .search-bar input:focus { border-color: #5181b8; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #333; color: #fff; padding: 12px 28px; border-radius: 8px; font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; transition: all .3s ease; z-index: 9999; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .toast.success { background: #49b63a; }
+  .toast.error { background: #e64646; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <span class="header-title">Реестр инициатив</span>
+    <a class="link-home" href="/">← Подать новую заявку</a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="Поиск">
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="filters" id="filters"></div>
+
+  <div class="cards" id="cards"></div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toastEl"></div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+let allApps = [];
+let currentFilter = 'all';
+let lastAppId = null;
+let pendingDecision = null;
+
+function closeModal() {
+  lastAppId = null;
+  pendingDecision = null;
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+// --- Toast notifications ---
+function showToast(message, type) {
+  const el = document.getElementById('toastEl');
+  el.textContent = message;
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  setTimeout(() => el.className = 'toast', 3000);
+}
+
+// --- Stats ---
+function renderStats(apps) {
+  const counts = { all: apps.length, new: 0, in_work: 0, approved: 0, rejected: 0 };
+  apps.forEach(a => { if (counts[a.status] !== undefined) counts[a.status]++; });
+  document.getElementById('stats').innerHTML = `
+    <div class="stat-chip">Всего<strong>${counts.all}</strong></div>
+    <div class="stat-chip">Новые<strong style="color:#5181b8">${counts.new}</strong></div>
+    <div class="stat-chip">В работе<strong style="color:#c97a1d">${counts.in_work}</strong></div>
+    <div class="stat-chip">Согласовано<strong style="color:#428a3b">${counts.approved}</strong></div>
+    <div class="stat-chip">Отклонено<strong style="color:#c62828">${counts.rejected}</strong></div>
+  `;
+}
+
+// --- Filters (status + priority) ---
+function renderFilters() {
+  const statusLabels = { all: 'Все', new: 'Новые', in_work: 'В работе', approved: 'Согласовано', rejected: 'Отклонено' };
+  let html = Object.entries(statusLabels).map(([key, label]) =>
+    `<button class="filter-btn ${currentFilter === key ? 'active' : ''}" data-filter="${key}">${label}</button>`
+  ).join('');
+  html += '<span style="color:#c7d5e4;margin:0 6px">|</span>';
+  const apps = allApps.filter(a => a.status === 'approved');
+  const hasPriorities = [...new Set(apps.map(a => a.priority).filter(Boolean))].sort();
+  html += hasPriorities.map(p => {
+    const isActive = currentFilter === `p:${p}`;
+    return `<button class="filter-btn ${isActive ? 'active' : ''}" data-filter="p:${p}">⭐ P${p}</button>`;
+  }).join('');
+  document.getElementById('filters').innerHTML = html;
+}
+
+// --- Cards ---
+function renderCards(apps) {
+  const container = document.getElementById('cards');
+  if (apps.length === 0) {
+    container.innerHTML = '<div class="empty">Заявок пока нет</div>';
+    return;
+  }
+  const statusMap = { new: ['Новая', 'badge-new'], in_work: ['В работе', 'in-work'], approved: ['Согласовано', 'approved'], rejected: ['Отклонено', 'rejected'] };
+
+  container.innerHTML = apps.map(a => {
+    const [label, cls] = statusMap[a.status] || ['—', 'badge-new'];
+    let prioHtml = '';
+    if (a.priority) {
+      prioHtml = `<span class="priority p${a.priority}">P${a.priority}</span>`;
+    }
+    return `
+      <div class="app-card" data-app-id="${a.id}">
+        <div class="app-header">
+          <span class="app-name">${esc(a.project_name)}</span>
+          ${prioHtml}
+          <span class="badge ${cls}">${label}</span>
+        </div>
+        <div class="app-meta">
+          <span>${esc(a.initiator)} · ${esc(a.company)} · ${esc(a.department || '—')}</span>
+        </div>
+        <div class="app-desc">${esc(a.description)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function esc(s) { return (s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// --- Filter + Search ---
+function getFiltered() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  let apps = [...allApps];
+  if (currentFilter !== 'all') {
+    if (currentFilter.startsWith('p:')) {
+      const prio = currentFilter.replace('p:', '');
+      apps = apps.filter(a => a.status === 'approved' && a.priority == prio);
+    } else {
+      apps = apps.filter(a => a.status === currentFilter);
+    }
+  }
+  if (q) apps = apps.filter(a =>
+    (a.project_name ?? '').toLowerCase().includes(q) ||
+    (a.initiator ?? '').toLowerCase().includes(q) ||
+    (a.company ?? '').toLowerCase().includes(q)
+  );
+  return apps;
+}
+
+document.getElementById('searchInput').addEventListener('input', () => { renderCards(getFiltered()); });
+document.getElementById('filters').addEventListener('click', (e) => {
+  if (e.target.dataset.filter) { currentFilter = e.target.dataset.filter; renderFilters(); renderCards(getFiltered()); }
+});
+
+// Delegated card click → open modal
+document.getElementById('cards').addEventListener('click', (e) => {
+  const card = e.target.closest('.app-card');
+  if (!card) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openModal(parseInt(card.dataset.appId));
+});
+
+// --- Modal: show details OR decision scheme ---
+let step = null; // step of the prioritization scheme, or null for normal view
+
+async function openModal(id) {
+  const app = allApps.find(a => a.id === id);
+  if (!app) return;
+  lastAppId = app.id;
+  pendingDecision = null;
+  step = null;
+
+  const statusMap = { new: 'Новая', in_work: 'В работе', approved: 'Согласовано', rejected: 'Отклонено' };
+
+  if (app.status === 'approved' || app.status === 'rejected') {
+    showDetails(app, statusMap);
+    document.getElementById('modalOverlay').classList.add('active');
+    return;
+  }
+
+  // Кнопки зависят от статуса: Новая → "В работу", В работе → "Приоритезировать"
+  const buttons = [];
+  if (app.status === 'new')      buttons.push('<button class="btn btn-take" data-action="in_work">В работу</button>');
+  if (app.status === 'in_work')  buttons.push('<button class="btn btn-approve" data-action="show_decision">Приоритезировать</button>');
+
+  // Кнопка "Отклонить" → открывает попап с полем комментария
+  let rejectBtn = '';
+  if (app.status !== 'rejected') {
+    rejectBtn = `<button class="btn btn-reject" data-action="show_reject">Отклонить</button>`;
+  }
+
+  // Если уже отклонена — показать причину
+  let rejectionBlock = '';
+  if (app.status === 'rejected' && app.admin_comment) {
+    rejectionBlock = `<div class="modal-row" style="margin-top:12px;padding-top:12px;border-top:1px solid #edeef0"><div class="modal-label">Причина отклонения</div><div class="modal-value" style="white-space:pre-wrap;color:#c62828">${esc(app.admin_comment)}</div></div>`;
+  }
+
+  // Если уже отклонена — показать причину
+  let rejectionInfo = '';
+  if (app.status === 'rejected' && app.admin_comment) {
+    rejectionInfo = `<div class="modal-row" style="margin-top:12px;padding-top:12px;border-top:1px solid #edeef0"><div class="modal-label">Причина отклонения</div><div class="modal-value" style="white-space:pre-wrap;color:#c62828">${esc(app.admin_comment)}</div></div>`;
+  }
+
+  const html = `
+    <button class="modal-close-x" data-action="close">×</button>
+    <div class="modal-title">Заявка №${app.id}</div>
+    <div class="modal-row"><div class="modal-label">Название проекта</div><div class="modal-value">${esc(app.project_name)}</div></div>
+    <div class="modal-row"><div class="modal-label">Категория</div><div class="modal-value">${esc(app.category_name)} <span style="color:#818c99">(${esc(app.category_type)})</span></div></div>
+    <div class="modal-row"><div class="modal-label">Описание</div><div class="modal-value" style="white-space:pre-wrap">${esc(app.description)}</div></div>
+    <div class="modal-row" style="display:flex;gap:16px;">
+      <div style="flex:1"><div class="modal-label">Инициатор</div><div class="modal-value">${esc(app.initiator)}</div></div>
+      <div style="flex:1"><div class="modal-label">Компания / Отдел</div><div class="modal-value">${esc(app.company)} / ${esc(app.department || '—')}</div></div>
+    </div>
+    <div class="modal-row"><div class="modal-label">Бюджет</div><div class="modal-value" style="font-weight:600;color:#5181b8">${(app.budget ?? 0).toLocaleString('ru-RU')} ₽</div></div>
+    <div class="modal-row"><div class="modal-label">Статус / Дата</div><div class="modal-value">${statusMap[app.status] || '—'} · ${new Date(app.updated_at).toLocaleString('ru-RU')}</div></div>
+    ${(buttons.length > 0 || rejectBtn) ? `<div class="modal-actions" style="margin-top:12px">${buttons.join('')}${rejectBtn}</div>` : ''}
+    ${rejectionBlock}
+  `;
+
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+// --- простой вывод даты (уже в БД московское) ---
+function fmtDate(s) { return s || '—'; }
+
+function showDetails(app, statusMap) {
+  const prioHtml = app.priority ? `<span class="priority p${app.priority}" style="display:inline-block">P${app.priority}</span>` : '—';
+  const commentBlock = app.status === 'rejected' && app.admin_comment
+    ? `<div class="modal-row" style="margin-top:12px;padding-top:12px;border-top:1px solid #edeef0"><div class="modal-label">Причина отклонения</div><div class="modal-value" style="white-space:pre-wrap;color:#c62828">${esc(app.admin_comment)}</div></div>`
+    : '';
+
+  const html = `
+    <button class="modal-close-x" data-action="close">×</button>
+    <div class="modal-title">Заявка №${app.id}</div>
+    <div class="modal-row"><div class="modal-label">Наименование проекта</div><div class="modal-value">${esc(app.project_name)}</div></div>
+    <div class="modal-row" style="display:flex;gap:16px;">
+      <div style="flex:1"><div class="modal-label">Категория</div><div class="modal-value">${esc(app.category_name || '—')}</div></div>
+      <div style="flex:1"><div class="modal-label">Тип проекта</div><div class="modal-value">${esc(app.category_type || '—')}</div></div>
+    </div>
+    <div class="modal-row" style="display:flex;gap:16px;">
+      <div style="flex:1"><div class="modal-label">Инициатор</div><div class="modal-value">${esc(app.initiator)}</div></div>
+      <div style="flex:1"><div class="modal-label">Компания / Отдел</div><div class="modal-value">${esc(app.company)} / ${esc(app.department || '—')}</div></div>
+    </div>
+    <div class="modal-row"><div class="modal-label">Описание</div><div class="modal-value" style="white-space:pre-wrap">${esc(app.description)}</div></div>
+    <div class="modal-row"><div class="modal-label">Бюджет</div><div class="modal-value" style="font-weight:600;color:#5181b8">${(app.budget ?? 0).toLocaleString('ru-RU')} ₽</div></div>
+    <div class="modal-row"><div class="modal-label">Приоритет</div><div class="modal-value">${prioHtml}</div></div>
+    <div class="modal-row"><div class="modal-label">Статус / Дата</div><div class="modal-value">${statusMap[app.status] || '—'} · ${fmtDate(app.updated_at)}</div></div>
+    ${commentBlock}
+  `;
+  document.getElementById('modalContent').innerHTML = html;
+}
+
+// --- СХЕМА ПРИОРИТЕЗАЦИИ (P1-P5) ---
+function showDecisionStep(stepName, app) {
+  step = stepName;
+  pendingDecision = pendingDecision || { admin_comment: '' };
+  const commentEl = document.querySelector('#adminComment');
+  if (commentEl) pendingDecision.admin_comment = commentEl.value;
+
+  const steps = {
+    pe_stle: {
+      question: 'Проект устраняет PESTLE-риск?',
+      opts: [
+        { label: 'Да → Приоритет P1 (максимальный)', value: 'pe_stle', answer: 'yes' },
+        { label: 'Нет → Далее', value: 'core_process', answer: 'no' },
+      ],
+    },
+    core_process: {
+      question: 'Проект предотвращает остановку профильных бизнес-процессов?',
+      opts: [
+        { label: 'Да → Приоритет P2', value: 'core_process', answer: 'yes' },
+        { label: 'Нет → Далее', value: 'support_process', answer: 'no' },
+      ],
+    },
+    support_process: {
+      question: 'Проект предотвращает остановку поддерживающих процессов?',
+      opts: [
+        { label: 'Да → Приоритет P3', value: 'support_process', answer: 'yes' },
+        { label: 'Нет → Оценка экономической эффективности', value: 'result', answer: 'no' },
+      ],
+    },
+    result: {
+      question: 'Результат высокий + затраты низкие?',
+      opts: [
+        { label: 'Да', value: 'result', answer: 'yes' },
+        { label: 'Нет → Далее', value: 'cost_high', answer: 'no' },
+      ],
+    },
+    cost: {
+      question: 'Результат высокий + затраты высокие',
+      opts: [
+        { label: 'Да → Приоритет P2 (результат выс., затраты низк.)', value: 'cost', answer: 'yes' },
+        { label: 'Нет → Далее', value: 'cost_high', answer: 'no' },
+      ],
+    },
+
+    result_low: {
+      question: 'Результат низкий + затраты низкие?',
+      opts: [
+        { label: 'Да → Далее', value: 'result_low', answer: 'yes' },
+        { label: 'Нет → Приоритет P5 (низкий результат, высокие затраты)', value: 'result_low_no', answer: 'no' },
+      ],
+    },}
+
+  const s = steps[stepName];
+  if (!s) return;
+
+  let buttons = [];
+  switch (stepName) {
+    case 'pe_stle':
+      buttons = [
+        { label: 'Да', priority: '1' },
+        { label: 'Нет', action: 'core_process' },
+      ];
+      break;
+    case 'core_process':
+      buttons = [
+        { label: 'Да', priority: '2' },
+        { label: 'Нет', action: 'support_process' },
+      ];
+      break;
+    case 'support_process':
+      buttons = [
+        { label: 'Да', priority: '3' },
+        { label: 'Нет', action: 'result' },
+      ];
+      break;
+    case 'result':
+      // Результат высокий + затраты низкие?
+      buttons = [
+        { label: 'Да', priority: '2' },
+        { label: 'Нет', action: 'cost' },
+      ];
+      break;
+    case 'cost':
+      // Результат высокий + затраты высокие?
+      buttons = [
+        { label: 'Да', priority: '3' },
+        { label: 'Нет', action: 'result_low' },
+      ];
+      break;
+    case 'result_low':
+      // Результат низкий → оцениваем экономическую целесообразность
+      buttons = [
+        { label: 'Да', priority: '4' },
+        { label: 'Нет', priority: '5' },
+      ];
+      break;
+  }
+
+  // Если кнопка даёт приоритет — сразу согласовываем
+  const prioBtns = buttons.filter(b => b.priority);
+  const nextSteps = buttons.filter(b => !b.priority);
+
+  let html = `
+    <div class="modal-title">Схема приоритизации</div>
+    <div class="modal-row"><div class="modal-label">Шаг ${Object.keys(steps).indexOf(stepName)+1} из ${Object.keys(steps).length}</div><div class="modal-value" style="font-size:16px;font-weight:600;margin-top:4px">${s.question}</div></div>
+    <div class="modal-actions">
+  `;
+
+  prioBtns.forEach(b => {
+    html += `<button class="btn btn-approve" data-priority="${b.priority}">→ P${b.priority}: ${esc(b.label)}</button>`;
+  });
+  nextSteps.forEach(b => {
+    html += `<button class="btn btn-take" data-next="${b.action}">${esc(b.label)}</button>`;
+  });
+
+  html += `<button class="btn btn-close" data-action="close">Отмена</button></div>`;
+  document.getElementById('modalContent').innerHTML = html;
+}
+
+// --- Попап отклонения с полем комментария ---
+function showReject(app) {
+  const html = `
+    <button class="modal-close-x" data-action="close">×</button>
+    <div class="modal-title">Отклонение заявки №${app.id}</div>
+    <div class="modal-row"><div class="modal-label">Название</div><div class="modal-value">${esc(app.project_name)}</div></div>
+    <div class="modal-row"><div class="modal-label">Причина отклонения (обязательно)</div>
+      <textarea id="rejectComment" style="width:100%;padding:10px 12px;border:1px solid #d3d9de;border-radius:6px;font-size:14px;resize:vertical;min-height:80px;outline:none;font-family:inherit" placeholder="Укажите причину отклонения..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-reject" data-action="confirm_reject">Подтвердить отклонение</button>
+      <button class="btn btn-close" data-action="close">Отмена</button>
+    </div>
+  `;
+  document.getElementById('modalContent').innerHTML = html;
+}
+
+// --- Основной обработчик кликов внутри модалки (делегирование) ---
+document.getElementById('modalContent').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-action]') || e.target.closest('[data-priority]') || e.target.closest('[data-next]');
+  if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  const action = btn.dataset.action || null;
+  const prio = btn.dataset.priority || null;
+  const next = btn.dataset.next || null;
+
+  if (action === 'close' || action === 'show_decision') {
+    // Закрытие или запуск схемы
+    if (action === 'show_decision') {
+      const app = allApps.find(a => a.id === lastAppId);
+      if (app) showDecisionStep('pe_stle', app);
+    } else {
+      closeModal();
+    }
+    return;
+  }
+
+  // Попап отклонения
+  if (action === 'show_reject') {
+    const app = allApps.find(a => a.id === lastAppId);
+    if (app) showReject(app);
+    return; // Важно: не выполнять далее!
+  }
+
+  // Разрешаем confirm_reject и close проходить даже когда rejectComment есть
+  if (action !== 'confirm_reject' && action !== 'close') {
+    if (document.getElementById('rejectComment')) return;
+  }
+
+  // Подтверждение отклонения
+  if (action === 'confirm_reject') {
+    const commentEl = document.getElementById('rejectComment');
+    const comment = commentEl ? commentEl.value.trim() : '';
+    try {
+      const appId = lastAppId;
+      await fetch(`/api/applications/${appId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'rejected', admin_comment: comment }),
+      });
+      showToast(`Заявка №${appId} отклонена`, 'error');
+      closeModal();
+      loadApps();
+    } catch (err) {
+      alert('Ошибка при отклонении: ' + err.message);
+    }
+    return;
+  }
+
+  // Priority-кнопка → сохраняем с приоритетом
+  if (prio) {
+    const commentEl = document.querySelector('#adminComment');
+    const comment = pendingDecision?.admin_comment || (commentEl ? commentEl.value : '');
+    try {
+      await fetch(`/api/applications/${lastAppId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'approved', priority: prio, admin_comment: comment || btn.textContent.trim() }),
+      });
+      showToast(`Заявка №${lastAppId} согласована, приоритет P${prio}`, 'success');
+      closeModal();
+      loadApps();
+    } catch (err) {
+      alert('Ошибка при обновлении статуса: ' + err.message);
+      console.error(err);
+    }
+    return;
+  }
+
+  // Переход к следующему шагу
+  if (next) {
+    showDecisionStep(next, allApps.find(a => a.id === lastAppId));
+    return;
+  }
+
+  // Обычное действие (in_work и другие)
+  const commentEl = document.querySelector('#adminComment');
+  const comment = pendingDecision?.admin_comment || (commentEl ? commentEl.value : '');
+  try {
+    await fetch(`/api/applications/${lastAppId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: action, admin_comment: comment }),
+    });
+    const msgs = { in_work: `Заявка №${lastAppId} принята в работу`, approved: `Заявка №${lastAppId} согласована`, rejected: `Заявка №${lastAppId} отклонена` };
+    if (msgs[action]) showToast(msgs[action], action === 'rejected' ? 'error' : 'success');
+    closeModal();
+    loadApps();
+  } catch (err) {
+    alert('Ошибка при обновлении статуса: ' + err.message);
+    console.error(err);
+  }
+});
+
+function saveAndClose(status, comment) {
+  fetch(`/api/applications/${lastAppId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, priority: pendingDecision?.priority, admin_comment: comment }),
+  }).then(() => { closeModal(); loadApps(); });
+}
+
+// --- Load ---
+async function loadApps() {
+  const res = await fetch('/api/applications');
+  allApps = await res.json();
+  renderStats(allApps);
+  renderFilters();
+  renderCards(getFiltered());
+}
+
+loadApps();
+</script>
+</body>
+</html>

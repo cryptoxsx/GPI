@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Подача заявки на проект</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Roboto', 'Helvetica Neue', Geneva, sans-serif; background: #edeef0; color: #222; }
+
+  /* Header */
+  .header { background: #5181b8; height: 48px; position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
+  .header-inner { max-width: 960px; margin: 0 auto; height: 100%; display: flex; align-items: center; padding: 0 16px; }
+  .header a { color: #fff; text-decoration: none; font-size: 15px; font-weight: 500; }
+  .header-title { font-size: 20px; font-weight: 600; color: #fff; margin-right: 32px; letter-spacing: -0.3px; }
+
+  /* Layout */
+  .container { max-width: 640px; margin: 64px auto 32px; padding: 0 16px; }
+  .link-admin { color: #fff; background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 4px; font-size: 13px; margin-left: auto; text-decoration: none; transition: background .2s; }
+  .link-admin:hover { background: rgba(255,255,255,0.35); }
+
+  /* Card */
+  .card { background: #fff; border-radius: 8px; padding: 24px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.07); }
+  .card-title { font-size: 19px; font-weight: 600; color: #222; margin-bottom: 20px; }
+
+  /* Form */
+  label { display: block; font-size: 13px; color: #656565; margin-bottom: 4px; }
+  .field { margin-bottom: 16px; }
+  input, select, textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid #d3d9de; border-radius: 6px;
+    font-size: 14px; color: #222; background: #fff; outline: none; transition: border-color .15s;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: #5181b8; }
+  textarea { resize: vertical; min-height: 100px; }
+  select { appearance: auto; cursor: pointer; }
+
+  .row { display: flex; gap: 12px; }
+  .row > .field { flex: 1; }
+
+  /* Button */
+  .btn { padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background .15s; font-family: inherit; }
+  .btn-primary { background: #5181b8; color: #fff; width: 100%; padding: 12px; }
+  .btn-primary:hover { background: #4a76a8; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #49b63a; color: #fff; padding: 12px 28px; border-radius: 8px; font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; transition: all .3s ease; z-index: 9999; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .toast.error { background: #e64646; }
+
+  /* Inline helper */
+  .hint { font-size: 12px; color: #818c99; margin-top: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <span class="header-title">Инициативы 2.0</span>
+    <a class="link-admin" href="/admin.html">Реестр заявок →</a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="card">
+    <div class="card-title">Новая заявка</div>
+    <form id="appForm">
+      <div class="row">
+        <div class="field">
+          <label for="category_id">Категория проекта</label>
+          <select id="category_id" required>
+            <option value="">— Выберите —</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="project_name">Название проекта</label>
+          <input type="text" id="project_name" placeholder="Введите название" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="description">Описание проекта</label>
+        <textarea id="description" placeholder="Опишите суть инициативы, цели и ожидаемый результат..." required></textarea>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="initiator">Инициатор (ФИО)</label>
+          <input type="text" id="initiator" placeholder="Ваше ФИО" required>
+        </div>
+        <div class="field">
+          <label for="company">Компания</label>
+          <input type="text" id="company" placeholder="Юридическое лицо" required>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="department">Отдел</label>
+          <input type="text" id="department" placeholder="Подразделение" required>
+        </div>
+        <div class="field">
+          <label for="budget">Запрашиваемый бюджет (₽)</label>
+          <input type="number" id="budget" placeholder="0" min="0" step="1000">
+          <div class="hint">Укажите сумму в рублях</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 8px;">
+        <button type="submit" class="btn btn-primary">Отправить заявку</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const toast = (msg, isError) => {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (isError ? ' error' : '');
+  setTimeout(() => el.className = 'toast', 3000);
+};
+
+// Загрузка категорий
+async function loadCategories() {
+  const res = await fetch('/api/categories');
+  const cats = await res.json();
+  const sel = document.getElementById('category_id');
+  let grouped = [];
+  let currentType = '';
+  cats.forEach(c => {
+    if (c.type !== currentType) { currentType = c.type; }
+  });
+  // Group by type with optgroups
+  cats.forEach(c => {
+    const og = sel.querySelector(`optgroup[label="${c.type}"]`);
+    if (!og) {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = c.type;
+      sel.appendChild(optgroup);
+    }
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.name;
+    sel.querySelector(`optgroup[label="${c.type}"]`).appendChild(opt);
+  });
+}
+
+document.getElementById('appForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = {
+    category_id: parseInt(document.getElementById('category_id').value),
+    project_name: document.getElementById('project_name').value,
+    description: document.getElementById('description').value,
+    initiator: document.getElementById('initiator').value,
+    company: document.getElementById('company').value,
+    department: document.getElementById('department').value,
+    budget: parseFloat(document.getElementById('budget').value) || 0,
+  };
+
+  try {
+    const res = await fetch('/api/applications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Ошибка сервера');
+    toast('Заявка успешно подана');
+    e.target.reset();
+  } catch (err) {
+    toast('Не удалось отправить заявку', true);
+  }
+});
+
+loadCategories();
+</script>
+</body>
+</html>
